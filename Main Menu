@@ -1,484 +1,146 @@
-
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
-local camera = workspace.CurrentCamera
-
-local flying = false
-local espEnabled = false
-local flySpeed = 50
-local walkSpeed = 16
-local jumpPower = 50
-local upHeld = false
-local downHeld = false
-local rainbowHue = 0
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "RainbowControl"
+gui.Name = "VoxelAdmin"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local function rainbow()
-    rainbowHue = (rainbowHue + 0.003) % 1
-    return Color3.fromHSV(rainbowHue,1,1)
-end
-
-local function corner(obj)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0,12)
-    c.Parent = obj
-end
-
-local function stroke(obj)
-    local s = Instance.new("UIStroke")
-    s.Thickness = 2
-    s.Parent = obj
-    return s
-end
-
-local function makeButton(parent,text,pos,size)
-    local b = Instance.new("TextButton")
-    b.Size = size
-    b.Position = pos
-    b.BackgroundColor3 = Color3.fromRGB(20,25,40)
-    b.Text = text
-    b.TextColor3 = Color3.new(1,1,1)
-    b.TextSize = 14
-    b.Font = Enum.Font.GothamBold
-    b.Parent = parent
-    corner(b)
-    local s = stroke(b)
-    return b,s
-end
-
--- OPEN BUTTON
-local open = makeButton(
-    gui,"OPEN PANEL",
-    UDim2.new(0,10,0.4,0),
-    UDim2.fromOffset(120,42)
-)
-
--- MAIN PANEL
 local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(290,410)
-frame.Position = UDim2.new(.5,-145,.5,-205)
-frame.BackgroundColor3 = Color3.fromRGB(10,14,27)
+frame.Size = UDim2.fromOffset(250, 205)
+frame.Position = UDim2.new(0.5, -125, 0.5, -100)
+frame.BackgroundColor3 = Color3.fromRGB(18, 20, 30)
 frame.Parent = gui
-corner(frame)
-local frameStroke = stroke(frame)
 
--- TITLE
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 14)
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 220, 255)
+stroke.Thickness = 2
+stroke.Parent = frame
+
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1,0,0,48)
-title.BackgroundTransparency = 1
-title.Text = "RAINBOW CONTROL V2"
-title.TextColor3 = Color3.new(1,1,1)
-title.Font = Enum.Font.GothamBlack
-title.TextSize = 18
+title.Size = UDim2.new(1, 0, 0, 45)
+title.BackgroundColor3 = Color3.fromRGB(30, 35, 55)
+title.Text = "VOXEL ADMIN"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 20
+title.Font = Enum.Font.GothamBold
 title.Parent = frame
 
--- SCROLLING BUTTON AREA
-local scroll = Instance.new("ScrollingFrame")
-scroll.Position = UDim2.new(0,10,0,55)
-scroll.Size = UDim2.new(1,-20,1,-105)
-scroll.BackgroundTransparency = 1
-scroll.BorderSizePixel = 0
-scroll.ScrollBarThickness = 4
-scroll.CanvasSize = UDim2.new(0,0,0,470)
-scroll.Parent = frame
+local function createButton(name, y)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -24, 0, 48)
+    button.Position = UDim2.fromOffset(12, y)
+    button.BackgroundColor3 = Color3.fromRGB(40, 48, 65)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.TextSize = 17
+    button.Font = Enum.Font.GothamBold
+    button.Text = name .. " : OFF"
+    button.Parent = frame
 
-local function addButton(text,y)
-    return makeButton(
-        scroll,text,
-        UDim2.new(0,0,0,y),
-        UDim2.new(1,-8,0,36)
-    )
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 9)
+
+    return button
 end
 
-local flyButton = addButton("FLY: OFF",0)
-local espButton = addButton("ESP: OFF",42)
-local speedDown = addButton("SPEED -",84)
-local speedUp = addButton("SPEED +",126)
-local jumpDown = addButton("JUMP -",168)
-local jumpUp = addButton("JUMP +",210)
-local flyDown = addButton("FLY SPEED -",252)
-local flyUp = addButton("FLY SPEED +",294)
-local destroyObjects = addButton("DESTROY OBJECTS",336)
-local destroyUI = addButton("DESTROY UI",378)
+local espButton = createButton("ESP", 60)
+local aimButton = createButton("Silent Aim", 120)
 
-local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1,-10,0,30)
-status.Position = UDim2.new(0,5,1,-34)
-status.BackgroundTransparency = 1
-status.TextColor3 = Color3.new(1,1,1)
-status.TextSize = 11
-status.Font = Enum.Font.GothamBold
-status.Parent = frame
-
--- SEPARATE FLIGHT CONTROLS
-local flightFrame = Instance.new("Frame")
-flightFrame.Size = UDim2.fromOffset(75,120)
-flightFrame.Position = UDim2.new(1,-90,.55,0)
-flightFrame.BackgroundTransparency = 1
-flightFrame.Parent = gui
-
-local upButton = makeButton(
-    flightFrame,"UP",
-    UDim2.new(0,0,0,0),
-    UDim2.fromOffset(70,50)
-)
-
-local downButton = makeButton(
-    flightFrame,"DOWN",
-    UDim2.new(0,0,0,60),
-    UDim2.fromOffset(70,50)
-)
-
-local function holdButton(btn,callback)
-    btn.MouseButton1Down:Connect(function()
-        callback(true)
-    end)
-    btn.MouseButton1Up:Connect(function()
-        callback(false)
-    end)
-    btn.MouseLeave:Connect(function()
-        callback(false)
-    end)
-end
-
-holdButton(upButton,function(v)
-    upHeld = v
-end)
-
-holdButton(downButton,function(v)
-    downHeld = v
-end)
-
--- STATS
-local function updateStats()
-    local char = player.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-    if hum then
-        hum.WalkSpeed = walkSpeed
-        hum.UseJumpPower = true
-        hum.JumpPower = jumpPower
-    end
-
-    status.Text = "SPEED: "..walkSpeed..
-        " | JUMP: "..jumpPower..
-        " | FLY: "..flySpeed
-end
-
--- ESP + PLAYER NAMES
-local function removeESP(char)
-    if not char then return end
-
-    local h = char:FindFirstChild("RainbowESP")
-    if h then h:Destroy() end
-
-    local tag = char:FindFirstChild("RainbowName")
-    if tag then tag:Destroy() end
-end
-
-local function addESP(p)
-    if p == player then return end
-
-    local char = p.Character
-    if not char then return end
-
-    removeESP(char)
-
-    if not espEnabled then return end
-
-    local highlight = Instance.new("Highlight")
-    highlight.Name = "RainbowESP"
-    highlight.FillTransparency = .65
-    highlight.OutlineTransparency = 0
-    highlight.Parent = char
-
-    local head = char:FindFirstChild("Head")
-    if head then
-        local billboard = Instance.new("BillboardGui")
-        billboard.Name = "RainbowName"
-        billboard.Size = UDim2.fromOffset(150,35)
-        billboard.StudsOffset = Vector3.new(0,2.5,0)
-        billboard.AlwaysOnTop = true
-        billboard.Parent = char
-
-        local name = Instance.new("TextLabel")
-        name.Size = UDim2.fromScale(1,1)
-        name.BackgroundTransparency = 1
-        name.Text = p.DisplayName
-        name.TextColor3 = Color3.new(1,1,1)
-        name.TextStrokeTransparency = 0
-        name.Font = Enum.Font.GothamBlack
-        name.TextSize = 15
-        name.Parent = billboard
-    end
-end
+local espEnabled = false
+local aimEnabled = false
+local highlights = {}
 
 local function updateESP()
-    for _,p in ipairs(Players:GetPlayers()) do
-        if p ~= player then
-            if espEnabled then
-                addESP(p)
-            elseif p.Character then
-                removeESP(p.Character)
+    for _, target in ipairs(Players:GetPlayers()) do
+        if target ~= player then
+            local character = target.Character
+
+            if espEnabled and character then
+                if not highlights[target] then
+                    local highlight = Instance.new("Highlight")
+                    highlight.FillColor = Color3.fromRGB(0, 200, 255)
+                    highlight.OutlineColor = Color3.new(1, 1, 1)
+                    highlight.Parent = character
+                    highlights[target] = highlight
+                else
+                    highlights[target].Adornee = character
+                end
+            elseif highlights[target] then
+                highlights[target]:Destroy()
+                highlights[target] = nil
             end
         end
     end
 end
 
-Players.PlayerAdded:Connect(function(p)
-    p.CharacterAdded:Connect(function()
-        task.wait(1)
-        if espEnabled then addESP(p) end
-    end)
-end)
-
-Players.PlayerRemoving:Connect(function(p)
-    if p.Character then removeESP(p.Character) end
-end)
-
--- FLY SYSTEM
-local flyConnection
-local attachment,velocity,orientation
-
-local function stopFly()
-    flying = false
-    upHeld = false
-    downHeld = false
-
-    if flyConnection then
-        flyConnection:Disconnect()
-        flyConnection = nil
-    end
-
-    if velocity then velocity:Destroy() velocity = nil end
-    if orientation then orientation:Destroy() orientation = nil end
-    if attachment then attachment:Destroy() attachment = nil end
-
-    local char = player.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-    if hum then
-        hum.AutoRotate = true
-    end
-end
-
-local function startFly()
-    local char = player.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-    if not root or not hum then return end
-
-    stopFly()
-    flying = true
-    hum.AutoRotate = false
-
-    attachment = Instance.new("Attachment")
-    attachment.Parent = root
-
-    velocity = Instance.new("LinearVelocity")
-    velocity.Attachment0 = attachment
-    velocity.RelativeTo = Enum.ActuatorRelativeTo.World
-    velocity.MaxForce = math.huge
-    velocity.VectorVelocity = Vector3.zero
-    velocity.Parent = root
-
-    orientation = Instance.new("AlignOrientation")
-    orientation.Attachment0 = attachment
-    orientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
-    orientation.MaxTorque = math.huge
-    orientation.Responsiveness = 25
-    orientation.Parent = root
-
-    flyConnection = RunService.RenderStepped:Connect(function()
-        if not flying or not root.Parent then
-            stopFly()
-            return
-        end
-
-        camera = workspace.CurrentCamera
-
-        local look = camera.CFrame.LookVector
-        local right = camera.CFrame.RightVector
-
-        local move = Vector3.zero
-
-        if UIS:IsKeyDown(Enum.KeyCode.W) then move += look end
-        if UIS:IsKeyDown(Enum.KeyCode.S) then move -= look end
-        if UIS:IsKeyDown(Enum.KeyCode.A) then move -= right end
-        if UIS:IsKeyDown(Enum.KeyCode.D) then move += right end
-
-        if upHeld or UIS:IsKeyDown(Enum.KeyCode.Space) then
-            move += Vector3.yAxis
-        end
-
-        if downHeld or UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
-            move -= Vector3.yAxis
-        end
-
-        local md = hum.MoveDirection
-        move += Vector3.new(md.X,0,md.Z)
-
-        if move.Magnitude > 1 then
-            move = move.Unit
-        end
-
-        velocity.VectorVelocity = move * flySpeed
-
-        local flat = Vector3.new(look.X,0,look.Z)
-        if flat.Magnitude > .01 then
-            orientation.CFrame = CFrame.lookAt(
-                Vector3.zero,flat.Unit
-            )
-        end
-    end)
-end
-
--- BUTTON CONNECTIONS
-flyButton.MouseButton1Click:Connect(function()
-    if flying then
-        stopFly()
-        flyButton.Text = "FLY: OFF"
-    else
-        startFly()
-        flyButton.Text = "FLY: ON"
-    end
-end)
-
 espButton.MouseButton1Click:Connect(function()
     espEnabled = not espEnabled
-    espButton.Text = "ESP: "..(espEnabled and "ON" or "OFF")
+    espButton.Text = "ESP : " .. (espEnabled and "ON" or "OFF")
     updateESP()
 end)
 
-speedDown.MouseButton1Click:Connect(function()
-    walkSpeed = math.max(0,walkSpeed-5)
-    updateStats()
+aimButton.MouseButton1Click:Connect(function()
+    aimEnabled = not aimEnabled
+    aimButton.Text = "Silent Aim : " .. (aimEnabled and "ON" or "OFF")
 end)
 
-speedUp.MouseButton1Click:Connect(function()
-    walkSpeed = walkSpeed+5
-    updateStats()
-end)
-
-jumpDown.MouseButton1Click:Connect(function()
-    jumpPower = math.max(0,jumpPower-10)
-    updateStats()
-end)
-
-jumpUp.MouseButton1Click:Connect(function()
-    jumpPower = jumpPower+10
-    updateStats()
-end)
-
-flyDown.MouseButton1Click:Connect(function()
-    flySpeed = math.max(0,flySpeed-10)
-    updateStats()
-end)
-
-flyUp.MouseButton1Click:Connect(function()
-    flySpeed = flySpeed+10
-    updateStats()
-end)
-
--- CONFIRMATION WINDOW
-local confirm = Instance.new("Frame")
-confirm.Size = UDim2.fromOffset(240,125)
-confirm.Position = UDim2.new(.5,-120,.5,-62)
-confirm.BackgroundColor3 = Color3.fromRGB(15,20,35)
-confirm.Visible = false
-confirm.Parent = gui
-confirm.ZIndex = 10
-corner(confirm)
-local confirmStroke = stroke(confirm)
-
-local question = Instance.new("TextLabel")
-question.Size = UDim2.new(1,0,0,55)
-question.BackgroundTransparency = 1
-question.Text = "Are you sure?"
-question.TextColor3 = Color3.new(1,1,1)
-question.TextSize = 18
-question.Font = Enum.Font.GothamBold
-question.ZIndex = 11
-question.Parent = confirm
-
-local yes = makeButton(
-    confirm,"YES",
-    UDim2.new(.05,0,0,70),
-    UDim2.new(.42,0,0,38)
-)
-
-local no = makeButton(
-    confirm,"CANCEL",
-    UDim2.new(.53,0,0,70),
-    UDim2.new(.42,0,0,38)
-)
-
-destroyObjects.MouseButton1Click:Connect(function()
-    confirm.Visible = true
-end)
-
-no.MouseButton1Click:Connect(function()
-    confirm.Visible = false
-end)
-
-yes.MouseButton1Click:Connect(function()
-    confirm.Visible = false
-
-    for _,obj in ipairs(workspace:GetDescendants()) do
-        if obj:GetAttribute("Removable") == true then
-            obj:Destroy()
-        end
-    end
-end)
-
--- OPEN / CLOSE PANEL
-open.MouseButton1Click:Connect(function()
-    frame.Visible = not frame.Visible
-end)
-
--- DESTROY UI
-destroyUI.MouseButton1Click:Connect(function()
-    stopFly()
-    espEnabled = false
-    updateESP()
-    gui:Destroy()
-end)
-
--- RAINBOW ANIMATION
-RunService.RenderStepped:Connect(function()
-    local color = rainbow()
-
-    frameStroke.Color = color
-    confirmStroke.Color = color
-
-    for _,obj in ipairs(gui:GetDescendants()) do
-        if obj:IsA("UIStroke") then
-            obj.Color = color
-        end
-
-        if obj:IsA("TextLabel") and
-            (obj == title or obj == status) then
-            obj.TextColor3 = color
-        end
-    end
-end)
-
-player.CharacterAdded:Connect(function()
-    task.wait(.5)
-    stopFly()
-    updateStats()
-
-    if espEnabled then
+Players.PlayerAdded:Connect(function(target)
+    target.CharacterAdded:Connect(function()
+        task.wait(1)
         updateESP()
+    end)
+end)
+
+Players.PlayerRemoving:Connect(function(target)
+    if highlights[target] then
+        highlights[target]:Destroy()
+        highlights[target] = nil
     end
 end)
 
-updateStats()
+task.spawn(function()
+    while task.wait(1) do
+        if espEnabled then
+            updateESP()
+        end
+    end
+end)
+
+-- DRAGGABLE PANEL
+local dragging = false
+local dragStart
+local startPosition
+
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPosition = frame.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
