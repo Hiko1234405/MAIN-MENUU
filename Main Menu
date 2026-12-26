@@ -1,299 +1,261 @@
 
+-- DARK ADMIN PANEL
+-- LocalScript | StarterPlayerScripts
+
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
 local gui = Instance.new("ScreenGui")
-gui.Name = "RainbowControl"
+gui.Name = "DarkAdmin"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local speed = 16
-local jump = 50
-local esp = true
-local hue = 0
-
--- TEAM COLORS
-local function teamColor(plr)
-    local name = plr.Team and plr.Team.Name:lower() or ""
-    if name:find("red") then
-        return Color3.fromRGB(255,45,45)
-    elseif name:find("blue") then
-        return Color3.fromRGB(40,130,255)
-    end
-    return Color3.fromRGB(255,155,30)
+local function corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = obj
 end
 
--- ESP
-local function createESP(plr)
-    if plr == player then return end
-
-    local function update(char)
-        local old = char:FindFirstChild("RainbowESP")
-        if old then old:Destroy() end
-
-        local head = char:WaitForChild("Head",5)
-        if not head then return end
-
-        local highlight = Instance.new("Highlight")
-        highlight.Name = "RainbowESP"
-        highlight.FillColor = teamColor(plr)
-        highlight.OutlineColor = teamColor(plr)
-        highlight.FillTransparency = 0.65
-        highlight.OutlineTransparency = 0
-        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        highlight.Enabled = esp
-        highlight.Parent = char
-
-        local billboard = Instance.new("BillboardGui")
-        billboard.Name = "ESPName"
-        billboard.Size = UDim2.fromOffset(100,18)
-        billboard.StudsOffset = Vector3.new(0,2.5,0)
-        billboard.AlwaysOnTop = true
-        billboard.Enabled = esp
-        billboard.Parent = head
-
-        local label = Instance.new("TextLabel")
-        label.Size = UDim2.fromScale(1,1)
-        label.BackgroundTransparency = 1
-        label.Text = plr.DisplayName
-        label.TextColor3 = teamColor(plr)
-        label.TextStrokeTransparency = 0.2
-        label.TextScaled = true
-        label.Font = Enum.Font.GothamBold
-        label.Parent = billboard
-    end
-
-    plr.CharacterAdded:Connect(update)
-    plr:GetPropertyChangedSignal("Team"):Connect(function()
-        if plr.Character then
-            local h = plr.Character:FindFirstChild("RainbowESP")
-            if h then
-                h.FillColor = teamColor(plr)
-                h.OutlineColor = teamColor(plr)
-            end
-            local head = plr.Character:FindFirstChild("Head")
-            local bb = head and head:FindFirstChild("ESPName")
-            local label = bb and bb:FindFirstChildOfClass("TextLabel")
-            if label then label.TextColor3 = teamColor(plr) end
-        end
-    end)
-
-    if plr.Character then update(plr.Character) end
-end
-
-for _,p in ipairs(Players:GetPlayers()) do
-    createESP(p)
-end
-Players.PlayerAdded:Connect(createESP)
-
--- DRAG FUNCTION
-local function makeDraggable(object, handle)
-    local dragging = false
-    local dragStart
-    local startPos
-
-    handle = handle or object
-
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = object.Position
-        end
-    end)
-
-    UIS.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-
-    UIS.InputChanged:Connect(function(input)
-        if dragging and (
-            input.UserInputType == Enum.UserInputType.MouseMovement
-            or input.UserInputType == Enum.UserInputType.Touch
-        ) then
-            local delta = input.Position - dragStart
-            object.Position = UDim2.new(
-                startPos.X.Scale,startPos.X.Offset+delta.X,
-                startPos.Y.Scale,startPos.Y.Offset+delta.Y
-            )
-        end
-    end)
-end
-
--- MAIN PANEL
-local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(270,340)
-frame.Position = UDim2.new(0.5,-135,0.5,-170)
-frame.BackgroundColor3 = Color3.fromRGB(18,18,28)
-frame.Parent = gui
-Instance.new("UICorner",frame).CornerRadius = UDim.new(0,14)
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(300, 440)
+main.Position = UDim2.new(0.5, -150, 0.5, -220)
+main.BackgroundColor3 = Color3.fromRGB(17, 19, 26)
+main.Parent = gui
+corner(main, 12)
 
 local stroke = Instance.new("UIStroke")
-stroke.Thickness = 3
-stroke.Parent = frame
+stroke.Color = Color3.fromRGB(70, 105, 190)
+stroke.Parent = main
 
--- TITLE / DRAG HANDLE
-local title = Instance.new("TextButton")
-title.Size = UDim2.new(1,0,0,45)
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -20, 0, 45)
+title.Position = UDim2.fromOffset(10, 0)
 title.BackgroundTransparency = 1
-title.Text = "✦ RAINBOW CONTROL ✦"
-title.TextColor3 = Color3.new(1,1,1)
+title.Text = "DARK ADMIN"
+title.TextColor3 = Color3.fromRGB(115, 155, 255)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 18
-title.Parent = frame
+title.TextSize = 19
+title.Parent = main
 
-makeDraggable(frame,title)
-
-local function button(txt,y,callback)
+local function button(text, y)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0.85,0,0,38)
-    b.Position = UDim2.new(0.075,0,0,y)
-    b.BackgroundColor3 = Color3.fromRGB(38,38,55)
+    b.Size = UDim2.new(1, -24, 0, 38)
+    b.Position = UDim2.fromOffset(12, y)
+    b.BackgroundColor3 = Color3.fromRGB(32, 35, 46)
     b.TextColor3 = Color3.new(1,1,1)
-    b.Text = txt
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 14
-    b.Parent = frame
-    Instance.new("UICorner",b).CornerRadius = UDim.new(0,9)
-    b.MouseButton1Click:Connect(function()
-        callback(b)
-    end)
+    b.Font = Enum.Font.GothamMedium
+    b.TextSize = 13
+    b.Text = text
+    b.Parent = main
+    corner(b, 7)
     return b
 end
 
-local function slider(label,y,min,max,initial,callback)
-    local text = Instance.new("TextLabel")
-    text.Size = UDim2.new(0.85,0,0,25)
-    text.Position = UDim2.new(0.075,0,0,y)
-    text.BackgroundTransparency = 1
-    text.TextColor3 = Color3.new(1,1,1)
-    text.Font = Enum.Font.GothamBold
-    text.TextSize = 13
-    text.Text = label..": "..initial
-    text.Parent = frame
+-- Dragging
+local dragging, dragStart, startPos
 
-    local bar = Instance.new("TextButton")
-    bar.Size = UDim2.new(0.85,0,0,12)
-    bar.Position = UDim2.new(0.075,0,0,y+29)
-    bar.BackgroundColor3 = Color3.fromRGB(65,65,80)
-    bar.Text = ""
-    bar.Parent = frame
-    Instance.new("UICorner",bar).CornerRadius = UDim.new(1,0)
-
-    local fill = Instance.new("Frame")
-    fill.BackgroundColor3 = Color3.fromRGB(0,220,255)
-    fill.Size = UDim2.new((initial-min)/(max-min),0,1,0)
-    fill.Parent = bar
-    Instance.new("UICorner",fill).CornerRadius = UDim.new(1,0)
-
-    local active = false
-
-    local function setValue(x)
-        local ratio = math.clamp(
-            (x-bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1
-        )
-        local value = math.floor(min+ratio*(max-min))
-        fill.Size = UDim2.new(ratio,0,1,0)
-        text.Text = label..": "..value
-        callback(value)
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
     end
+end)
 
-    bar.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            active = true
-            setValue(input.Position.X)
-        end
-    end)
+UIS.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+    or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(
+            startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+        )
+    end
+end)
 
-    UIS.InputChanged:Connect(function(input)
-        if active and (
-            input.UserInputType == Enum.UserInputType.MouseMovement
-            or input.UserInputType == Enum.UserInputType.Touch
-        ) then
-            setValue(input.Position.X)
-        end
-    end)
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
 
-    UIS.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            active = false
-        end
-    end)
+local fov = 150
+local wallCheck = true
+local espEnabled = false
+local targetIndex = 1
+local targets = {}
+
+local fovCircle = Instance.new("Frame")
+fovCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+fovCircle.Size = UDim2.fromOffset(fov * 2, fov * 2)
+fovCircle.BackgroundTransparency = 1
+fovCircle.Position = UDim2.fromScale(0.5, 0.5)
+fovCircle.Parent = gui
+fovCircle.ZIndex = 0
+
+local circleStroke = Instance.new("UIStroke")
+circleStroke.Color = Color3.fromRGB(100, 145, 255)
+circleStroke.Thickness = 1
+circleStroke.Parent = fovCircle
+corner(fovCircle, 500)
+
+local espButton = button("ENEMY ESP: OFF", 55)
+local wallButton = button("WALL CHECK: ON", 102)
+local fovButton = button("FOV: 150", 149)
+local nextButton = button("NEXT ENEMY", 196)
+local prevButton = button("PREVIOUS ENEMY", 243)
+local targetLabel = button("TARGET: NONE", 290)
+local closeButton = button("CLOSE PANEL", 337)
+
+local openButton = Instance.new("TextButton")
+openButton.Size = UDim2.fromOffset(110, 38)
+openButton.Position = UDim2.new(0, 12, 0.5, 0)
+openButton.BackgroundColor3 = Color3.fromRGB(30, 40, 70)
+openButton.TextColor3 = Color3.new(1,1,1)
+openButton.Text = "OPEN PANEL"
+openButton.Visible = false
+openButton.Parent = gui
+corner(openButton, 8)
+
+local function isEnemy(plr)
+    if plr == player then return false end
+    if player.Team == nil or plr.Team == nil then
+        return true
+    end
+    return plr.Team ~= player.Team
 end
 
-button("ESP : ON",55,function(b)
-    esp = not esp
-    b.Text = esp and "ESP : ON" or "ESP : OFF"
+local function visible(part)
+    if not wallCheck then return true end
 
-    for _,p in ipairs(Players:GetPlayers()) do
-        if p ~= player and p.Character then
-            local h = p.Character:FindFirstChild("RainbowESP")
-            local head = p.Character:FindFirstChild("Head")
-            local bb = head and head:FindFirstChild("ESPName")
-            if h then h.Enabled = esp end
-            if bb then bb.Enabled = esp end
+    local origin = camera.CFrame.Position
+    local direction = part.Position - origin
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {player.Character}
+
+    local result = workspace:Raycast(origin, direction, params)
+    return result and result.Instance:IsDescendantOf(
+        part.Parent
+    ) or false
+end
+
+local function refreshTargets()
+    targets = {}
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if isEnemy(plr) and plr.Character then
+            local humanoid = plr.Character:FindFirstChildOfClass("Humanoid")
+            local head = plr.Character:FindFirstChild("Head")
+
+            if humanoid and humanoid.Health > 0 and head then
+                local pos, onScreen = camera:WorldToViewportPoint(head.Position)
+                local center = camera.ViewportSize / 2
+                local distance = (Vector2.new(pos.X, pos.Y) - center).Magnitude
+
+                if onScreen and distance <= fov and visible(head) then
+                    table.insert(targets, plr)
+                end
+            end
         end
     end
-end)
 
-slider("WALK SPEED",110,0,100,speed,function(v)
-    speed = v
-    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-    if hum then hum.WalkSpeed = v end
-end)
+    targetIndex = math.clamp(targetIndex, 1, math.max(1, #targets))
 
-slider("JUMP POWER",185,0,200,jump,function(v)
-    jump = v
-    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.UseJumpPower = true
-        hum.JumpPower = v
+    local selected = targets[targetIndex]
+    targetLabel.Text = "TARGET: " .. (selected and selected.Name or "NONE")
+end
+
+local highlights = {}
+
+local function clearHighlights()
+    for plr, highlight in pairs(highlights) do
+        highlight:Destroy()
+        highlights[plr] = nil
     end
+end
+
+local function updateESP()
+    if not espEnabled then
+        clearHighlights()
+        return
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if isEnemy(plr) and plr.Character then
+            if not highlights[plr] then
+                local h = Instance.new("Highlight")
+                h.FillColor = Color3.fromRGB(220, 55, 65)
+                h.OutlineColor = Color3.fromRGB(255, 100, 100)
+                h.Adornee = plr.Character
+                h.Parent = gui
+                highlights[plr] = h
+            end
+        elseif highlights[plr] then
+            highlights[plr]:Destroy()
+            highlights[plr] = nil
+        end
+    end
+end
+
+espButton.MouseButton1Click:Connect(function()
+    espEnabled = not espEnabled
+    espButton.Text = "ENEMY ESP: " .. (espEnabled and "ON" or "OFF")
+    updateESP()
 end)
 
--- OPEN BUTTON
-local open = Instance.new("TextButton")
-open.Size = UDim2.fromOffset(100,40)
-open.Position = UDim2.new(0,10,0.5,0)
-open.Text = "OPEN MENU"
-open.TextColor3 = Color3.new(1,1,1)
-open.BackgroundColor3 = Color3.fromRGB(25,25,40)
-open.Font = Enum.Font.GothamBold
-open.TextSize = 12
-open.Parent = gui
-Instance.new("UICorner",open).CornerRadius = UDim.new(0,9)
-makeDraggable(open)
-
--- CLOSE BUTTON
-button("CLOSE MENU",270,function()
-    frame.Visible = false
-    open.Visible = true
+wallButton.MouseButton1Click:Connect(function()
+    wallCheck = not wallCheck
+    wallButton.Text = "WALL CHECK: " .. (wallCheck and "ON" or "OFF")
 end)
 
-open.MouseButton1Click:Connect(function()
-    frame.Visible = true
-    open.Visible = false
+fovButton.MouseButton1Click:Connect(function()
+    fov = fov + 25
+    if fov > 300 then fov = 50 end
+    fovButton.Text = "FOV: " .. fov
+    fovCircle.Size = UDim2.fromOffset(fov * 2, fov * 2)
 end)
 
--- RAINBOW ANIMATION
+nextButton.MouseButton1Click:Connect(function()
+    targetIndex = targetIndex + 1
+    refreshTargets()
+end)
+
+prevButton.MouseButton1Click:Connect(function()
+    targetIndex = targetIndex - 1
+    refreshTargets()
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+    main.Visible = false
+    fovCircle.Visible = false
+    openButton.Visible = true
+end)
+
+openButton.MouseButton1Click:Connect(function()
+    main.Visible = true
+    fovCircle.Visible = true
+    openButton.Visible = false
+end)
+
+-- Refresh detection
 RunService.RenderStepped:Connect(function()
-    hue = (hue+0.003)%1
-    stroke.Color = Color3.fromHSV(hue,1,1)
-    open.TextColor3 = Color3.fromHSV(hue,1,1)
+    refreshTargets()
+    updateESP()
 end)
 
--- RESPAWN SETTINGS
-player.CharacterAdded:Connect(function(char)
-    local hum = char:WaitForChild("Humanoid")
-    hum.WalkSpeed = speed
-    hum.UseJumpPower = true
-    hum.JumpPower = jump
+-- Keyboard toggle: RightShift
+UIS.InputBegan:Connect(function(input, processed)
+    if not processed and input.KeyCode == Enum.KeyCode.RightShift then
+        main.Visible = not main.Visible
+        fovCircle.Visible = main.Visible
+        openButton.Visible = not main.Visible
+    end
 end)
