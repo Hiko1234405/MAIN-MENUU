@@ -1,6 +1,6 @@
 
--- DARK ADMIN PANEL
--- LocalScript | StarterPlayerScripts
+-- DARK ADMIN / ENEMY MONITOR
+-- Place this LocalScript in StarterPlayerScripts.
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -8,57 +8,81 @@ local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
-
 local gui = Instance.new("ScreenGui")
-gui.Name = "DarkAdmin"
+gui.Name = "DarkEnemyMonitor"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local function corner(obj, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius)
-    c.Parent = obj
-end
+local settings = {
+    ESP = true,
+    WallCheck = true,
+    Performance = false,
+    FOV = true,
+    FOVRadius = 150,
+    MaxDistance = 1000,
+    Enabled = true
+}
 
+local selectedTarget = nil
+local tracked = {}
+local scanResults = {}
+local scanInterval = 0.08
+
+-- UI COLORS
+local BG = Color3.fromRGB(18, 19, 27)
+local PANEL = Color3.fromRGB(27, 29, 40)
+local ACCENT = Color3.fromRGB(145, 85, 255)
+local RED = Color3.fromRGB(255, 65, 75)
+local WHITE = Color3.fromRGB(240, 240, 250)
+
+-- MAIN PANEL
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(300, 440)
-main.Position = UDim2.new(0.5, -150, 0.5, -220)
-main.BackgroundColor3 = Color3.fromRGB(17, 19, 26)
+main.Size = UDim2.fromOffset(310, 440)
+main.Position = UDim2.new(0.5, -155, 0.5, -220)
+main.BackgroundColor3 = BG
+main.BorderSizePixel = 0
 main.Parent = gui
-corner(main, 12)
 
-local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(70, 105, 190)
-stroke.Parent = main
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = ACCENT
+stroke.Thickness = 1.5
+
+-- TITLE BAR
+local top = Instance.new("Frame")
+top.Size = UDim2.new(1, 0, 0, 42)
+top.BackgroundColor3 = PANEL
+top.BorderSizePixel = 0
+top.Parent = main
+Instance.new("UICorner", top).CornerRadius = UDim.new(0, 12)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -20, 0, 45)
-title.Position = UDim2.fromOffset(10, 0)
+title.Size = UDim2.new(1, -55, 1, 0)
+title.Position = UDim2.fromOffset(12, 0)
 title.BackgroundTransparency = 1
-title.Text = "DARK ADMIN"
-title.TextColor3 = Color3.fromRGB(115, 155, 255)
+title.Text = "DARK MONITOR  //  ADMIN"
+title.TextColor3 = WHITE
 title.Font = Enum.Font.GothamBold
-title.TextSize = 19
-title.Parent = main
+title.TextSize = 13
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = top
 
-local function button(text, y)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, -24, 0, 38)
-    b.Position = UDim2.fromOffset(12, y)
-    b.BackgroundColor3 = Color3.fromRGB(32, 35, 46)
-    b.TextColor3 = Color3.new(1,1,1)
-    b.Font = Enum.Font.GothamMedium
-    b.TextSize = 13
-    b.Text = text
-    b.Parent = main
-    corner(b, 7)
-    return b
-end
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(35, 30)
+close.Position = UDim2.new(1, -40, 0, 6)
+close.BackgroundColor3 = RED
+close.Text = "X"
+close.TextColor3 = WHITE
+close.Font = Enum.Font.GothamBold
+close.TextSize = 14
+close.Parent = top
+Instance.new("UICorner", close).CornerRadius = UDim.new(0, 7)
 
--- Dragging
+-- DRAGGING
 local dragging, dragStart, startPos
 
-title.InputBegan:Connect(function(input)
+top.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
     or input.UserInputType == Enum.UserInputType.Touch then
         dragging = true
@@ -68,12 +92,16 @@ title.InputBegan:Connect(function(input)
 end)
 
 UIS.InputChanged:Connect(function(input)
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-    or input.UserInputType == Enum.UserInputType.Touch) then
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
         local delta = input.Position - dragStart
         main.Position = UDim2.new(
-            startPos.X.Scale, startPos.X.Offset + delta.X,
-            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
         )
     end
 end)
@@ -85,177 +113,405 @@ UIS.InputEnded:Connect(function(input)
     end
 end)
 
-local fov = 150
-local wallCheck = true
-local espEnabled = false
-local targetIndex = 1
-local targets = {}
+-- OPEN BUTTON
+local open = Instance.new("TextButton")
+open.Size = UDim2.fromOffset(95, 35)
+open.Position = UDim2.new(0, 12, 0.5, 0)
+open.BackgroundColor3 = ACCENT
+open.Text = "OPEN MENU"
+open.TextColor3 = WHITE
+open.Font = Enum.Font.GothamBold
+open.TextSize = 12
+open.Parent = gui
+Instance.new("UICorner", open).CornerRadius = UDim.new(0, 8)
 
-local fovCircle = Instance.new("Frame")
-fovCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-fovCircle.Size = UDim2.fromOffset(fov * 2, fov * 2)
-fovCircle.BackgroundTransparency = 1
-fovCircle.Position = UDim2.fromScale(0.5, 0.5)
-fovCircle.Parent = gui
-fovCircle.ZIndex = 0
-
-local circleStroke = Instance.new("UIStroke")
-circleStroke.Color = Color3.fromRGB(100, 145, 255)
-circleStroke.Thickness = 1
-circleStroke.Parent = fovCircle
-corner(fovCircle, 500)
-
-local espButton = button("ENEMY ESP: OFF", 55)
-local wallButton = button("WALL CHECK: ON", 102)
-local fovButton = button("FOV: 150", 149)
-local nextButton = button("NEXT ENEMY", 196)
-local prevButton = button("PREVIOUS ENEMY", 243)
-local targetLabel = button("TARGET: NONE", 290)
-local closeButton = button("CLOSE PANEL", 337)
-
-local openButton = Instance.new("TextButton")
-openButton.Size = UDim2.fromOffset(110, 38)
-openButton.Position = UDim2.new(0, 12, 0.5, 0)
-openButton.BackgroundColor3 = Color3.fromRGB(30, 40, 70)
-openButton.TextColor3 = Color3.new(1,1,1)
-openButton.Text = "OPEN PANEL"
-openButton.Visible = false
-openButton.Parent = gui
-corner(openButton, 8)
-
-local function isEnemy(plr)
-    if plr == player then return false end
-    if player.Team == nil or plr.Team == nil then
-        return true
-    end
-    return plr.Team ~= player.Team
-end
-
-local function visible(part)
-    if not wallCheck then return true end
-
-    local origin = camera.CFrame.Position
-    local direction = part.Position - origin
-
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {player.Character}
-
-    local result = workspace:Raycast(origin, direction, params)
-    return result and result.Instance:IsDescendantOf(
-        part.Parent
-    ) or false
-end
-
-local function refreshTargets()
-    targets = {}
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if isEnemy(plr) and plr.Character then
-            local humanoid = plr.Character:FindFirstChildOfClass("Humanoid")
-            local head = plr.Character:FindFirstChild("Head")
-
-            if humanoid and humanoid.Health > 0 and head then
-                local pos, onScreen = camera:WorldToViewportPoint(head.Position)
-                local center = camera.ViewportSize / 2
-                local distance = (Vector2.new(pos.X, pos.Y) - center).Magnitude
-
-                if onScreen and distance <= fov and visible(head) then
-                    table.insert(targets, plr)
-                end
-            end
-        end
-    end
-
-    targetIndex = math.clamp(targetIndex, 1, math.max(1, #targets))
-
-    local selected = targets[targetIndex]
-    targetLabel.Text = "TARGET: " .. (selected and selected.Name or "NONE")
-end
-
-local highlights = {}
-
-local function clearHighlights()
-    for plr, highlight in pairs(highlights) do
-        highlight:Destroy()
-        highlights[plr] = nil
-    end
-end
-
-local function updateESP()
-    if not espEnabled then
-        clearHighlights()
-        return
-    end
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if isEnemy(plr) and plr.Character then
-            if not highlights[plr] then
-                local h = Instance.new("Highlight")
-                h.FillColor = Color3.fromRGB(220, 55, 65)
-                h.OutlineColor = Color3.fromRGB(255, 100, 100)
-                h.Adornee = plr.Character
-                h.Parent = gui
-                highlights[plr] = h
-            end
-        elseif highlights[plr] then
-            highlights[plr]:Destroy()
-            highlights[plr] = nil
-        end
-    end
-end
-
-espButton.MouseButton1Click:Connect(function()
-    espEnabled = not espEnabled
-    espButton.Text = "ENEMY ESP: " .. (espEnabled and "ON" or "OFF")
-    updateESP()
-end)
-
-wallButton.MouseButton1Click:Connect(function()
-    wallCheck = not wallCheck
-    wallButton.Text = "WALL CHECK: " .. (wallCheck and "ON" or "OFF")
-end)
-
-fovButton.MouseButton1Click:Connect(function()
-    fov = fov + 25
-    if fov > 300 then fov = 50 end
-    fovButton.Text = "FOV: " .. fov
-    fovCircle.Size = UDim2.fromOffset(fov * 2, fov * 2)
-end)
-
-nextButton.MouseButton1Click:Connect(function()
-    targetIndex = targetIndex + 1
-    refreshTargets()
-end)
-
-prevButton.MouseButton1Click:Connect(function()
-    targetIndex = targetIndex - 1
-    refreshTargets()
-end)
-
-closeButton.MouseButton1Click:Connect(function()
+close.MouseButton1Click:Connect(function()
     main.Visible = false
-    fovCircle.Visible = false
-    openButton.Visible = true
 end)
 
-openButton.MouseButton1Click:Connect(function()
-    main.Visible = true
-    fovCircle.Visible = true
-    openButton.Visible = false
+open.MouseButton1Click:Connect(function()
+    main.Visible = not main.Visible
 end)
 
--- Refresh detection
-RunService.RenderStepped:Connect(function()
-    refreshTargets()
-    updateESP()
-end)
-
--- Keyboard toggle: RightShift
 UIS.InputBegan:Connect(function(input, processed)
     if not processed and input.KeyCode == Enum.KeyCode.RightShift then
         main.Visible = not main.Visible
-        fovCircle.Visible = main.Visible
-        openButton.Visible = not main.Visible
+    end
+end)
+
+-- SCROLLING CONTENT
+local scroll = Instance.new("ScrollingFrame")
+scroll.Position = UDim2.fromOffset(8, 50)
+scroll.Size = UDim2.new(1, -16, 1, -58)
+scroll.BackgroundTransparency = 1
+scroll.BorderSizePixel = 0
+scroll.ScrollBarThickness = 3
+scroll.CanvasSize = UDim2.new()
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.Parent = main
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 7)
+layout.Parent = scroll
+
+local function makeButton(label, callback)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, -5, 0, 34)
+    b.BackgroundColor3 = PANEL
+    b.TextColor3 = WHITE
+    b.Text = label
+    b.Font = Enum.Font.GothamSemibold
+    b.TextSize = 12
+    b.Parent = scroll
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+    b.MouseButton1Click:Connect(callback)
+    return b
+end
+
+local function makeInfo(label)
+    local t = Instance.new("TextLabel")
+    t.Size = UDim2.new(1, -5, 0, 28)
+    t.BackgroundColor3 = PANEL
+    t.TextColor3 = WHITE
+    t.Text = label
+    t.Font = Enum.Font.Gotham
+    t.TextSize = 11
+    t.Parent = scroll
+    Instance.new("UICorner", t).CornerRadius = UDim.new(0, 6)
+    return t
+end
+
+local status = makeInfo("STATUS: READY")
+local targetInfo = makeInfo("TARGET: NONE")
+local distanceInfo = makeInfo("DISTANCE: --")
+local visibilityInfo = makeInfo("VISIBILITY: --")
+
+local function toggleButton(label, key)
+    local b
+    b = makeButton(label .. ": ON", function()
+        settings[key] = not settings[key]
+        b.Text = label .. ": " .. (settings[key] and "ON" or "OFF")
+    end)
+    return b
+end
+
+toggleButton("Enemy ESP", "ESP")
+toggleButton("Wall Check", "WallCheck")
+toggleButton("FOV Detection", "FOV")
+
+local perfButton
+perfButton = makeButton("Performance Mode: OFF", function()
+    settings.Performance = not settings.Performance
+    scanInterval = settings.Performance and 0.2 or 0.08
+    perfButton.Text = "Performance Mode: " ..
+        (settings.Performance and "ON" or "OFF")
+end)
+
+local fovButton
+fovButton = makeButton("FOV Radius: 150", function()
+    settings.FOVRadius += 25
+    if settings.FOVRadius > 300 then
+        settings.FOVRadius = 75
+    end
+    fovButton.Text = "FOV Radius: " .. settings.FOVRadius
+end)
+
+local distanceButton
+distanceButton = makeButton("Max Distance: 1000", function()
+    settings.MaxDistance += 500
+    if settings.MaxDistance > 3000 then
+        settings.MaxDistance = 500
+    end
+    distanceButton.Text = "Max Distance: " .. settings.MaxDistance
+end)
+
+-- FOV CIRCLE
+local circle = Instance.new("Frame")
+circle.AnchorPoint = Vector2.new(0.5, 0.5)
+circle.BackgroundTransparency = 1
+circle.BorderSizePixel = 0
+circle.Parent = gui
+Instance.new("UICorner", circle).CornerRadius = UDim.new(1, 0)
+
+local circleStroke = Instance.new("UIStroke", circle)
+circleStroke.Color = ACCENT
+circleStroke.Thickness = 1.5
+
+-- ENEMY CHECK
+local function isEnemy(other)
+    if other == player then return false end
+    if player.Team == nil or other.Team == nil then
+        return false
+    end
+    return player.Team ~= other.Team
+end
+
+local function getCharacterParts(other)
+    local char = other.Character
+    if not char then return end
+
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    local head = char:FindFirstChild("Head")
+    local root = char:FindFirstChild("HumanoidRootPart")
+
+    if not humanoid or humanoid.Health <= 0 or not head or not root then
+        return
+    end
+
+    return char, humanoid, head, root
+end
+
+local function isVisible(char, head)
+    if not settings.WallCheck then return true end
+
+    local origin = camera.CFrame.Position
+    local direction = head.Position - origin
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {
+        player.Character
+    }
+
+    local result = workspace:Raycast(origin, direction, params)
+    return result ~= nil and result.Instance:IsDescendantOf(char)
+end
+
+-- ESP OBJECTS
+local function removeESP(other)
+    local data = tracked[other]
+    if data then
+        if data.Highlight then data.Highlight:Destroy() end
+        if data.Label then data.Label:Destroy() end
+        tracked[other] = nil
+    end
+end
+
+local function createESP(other, char, head)
+    if tracked[other] and tracked[other].Character == char then
+        return tracked[other]
+    end
+
+    removeESP(other)
+
+    local highlight = Instance.new("Highlight")
+    highlight.Adornee = char
+    highlight.FillColor = RED
+    highlight.OutlineColor = WHITE
+    highlight.FillTransparency = 0.65
+    highlight.Parent = char
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Adornee = head
+    billboard.Size = UDim2.fromOffset(150, 30)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Parent = gui
+
+    local name = Instance.new("TextLabel")
+    name.Size = UDim2.fromScale(1, 1)
+    name.BackgroundTransparency = 1
+    name.TextColor3 = RED
+    name.TextStrokeTransparency = 0.2
+    name.Font = Enum.Font.GothamBold
+    name.TextSize = 12
+    name.Parent = billboard
+
+    tracked[other] = {
+        Highlight = highlight,
+        Label = billboard,
+        Name = name,
+        Character = char
+    }
+
+    return tracked[other]
+end
+
+-- TARGET SELECTION
+local function cycleTarget(direction)
+    if #scanResults == 0 then
+        selectedTarget = nil
+        return
+    end
+
+    local current = 0
+    for i, result in ipairs(scanResults) do
+        if result.Player == selectedTarget then
+            current = i
+            break
+        end
+    end
+
+    current += direction
+    if current > #scanResults then current = 1 end
+    if current < 1 then current = #scanResults end
+
+    selectedTarget = scanResults[current].Player
+end
+
+makeButton("PREVIOUS TARGET", function()
+    cycleTarget(-1)
+end)
+
+makeButton("NEXT TARGET", function()
+    cycleTarget(1)
+end)
+
+-- RESET
+makeButton("RESET SETTINGS", function()
+    settings.ESP = true
+    settings.WallCheck = true
+    settings.FOV = true
+    settings.Performance = false
+    settings.FOVRadius = 150
+    settings.MaxDistance = 1000
+    settings.Enabled = true
+    scanInterval = 0.08
+
+    selectedTarget = nil
+    status.Text = "STATUS: SETTINGS RESET"
+    fovButton.Text = "FOV Radius: 150"
+    distanceButton.Text = "Max Distance: 1000"
+    perfButton.Text = "Performance Mode: OFF"
+end)
+
+-- EMERGENCY DISABLE
+makeButton("EMERGENCY DISABLE", function()
+    settings.Enabled = false
+    settings.ESP = false
+    settings.FOV = false
+    selectedTarget = nil
+
+    for other in pairs(tracked) do
+        removeESP(other)
+    end
+
+    circle.Visible = false
+    status.Text = "STATUS: DISABLED"
+end)
+
+makeButton("RE-ENABLE MONITOR", function()
+    settings.Enabled = true
+    settings.ESP = true
+    settings.FOV = true
+    status.Text = "STATUS: ACTIVE"
+end)
+
+-- MAIN SCAN
+task.spawn(function()
+    while gui.Parent do
+        task.wait(scanInterval)
+
+        camera = workspace.CurrentCamera
+        if not camera then continue end
+
+        local viewport = camera.ViewportSize
+        local center = Vector2.new(viewport.X / 2, viewport.Y / 2)
+
+        circle.Size = UDim2.fromOffset(
+            settings.FOVRadius * 2,
+            settings.FOVRadius * 2
+        )
+        circle.Position = UDim2.fromOffset(center.X, center.Y)
+        circle.Visible = settings.Enabled and settings.FOV
+
+        if not settings.Enabled then
+            scanResults = {}
+            targetInfo.Text = "TARGET: DISABLED"
+            continue
+        end
+
+        scanResults = {}
+        local myChar = player.Character
+        local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+
+        for _, other in ipairs(Players:GetPlayers()) do
+            if isEnemy(other) then
+                local char, humanoid, head, root =
+                    getCharacterParts(other)
+
+                if char and myRoot then
+                    local distance = (root.Position - myRoot.Position).Magnitude
+
+                    if distance <= settings.MaxDistance then
+                        local screenPos, onScreen =
+                            camera:WorldToViewportPoint(head.Position)
+
+                        local screenDistance = (
+                            Vector2.new(screenPos.X, screenPos.Y) - center
+                        ).Magnitude
+
+                        local insideFOV = onScreen
+                            and screenDistance <= settings.FOVRadius
+
+                        if insideFOV then
+                            local visible = isVisible(char, head)
+
+                            if visible then
+                                table.insert(scanResults, {
+                                    Player = other,
+                                    Distance = distance,
+                                    ScreenDistance = screenDistance,
+                                    Visible = visible
+                                })
+                            end
+                        end
+
+                        if settings.ESP then
+                            local data = createESP(other, char, head)
+                            data.Highlight.Enabled = true
+                            data.Highlight.FillColor =
+                                other == selectedTarget
+                                and Color3.fromRGB(255, 190, 55)
+                                or RED
+
+                            data.Name.Text = other.Name
+                                .. (other == selectedTarget and " [SELECTED]" or "")
+                        else
+                            removeESP(other)
+                        end
+                    else
+                        removeESP(other)
+                    end
+                else
+                    removeESP(other)
+                end
+            else
+                removeESP(other)
+            end
+        end
+
+        table.sort(scanResults, function(a, b)
+            return a.ScreenDistance < b.ScreenDistance
+        end)
+
+        local found = false
+        for _, result in ipairs(scanResults) do
+            if result.Player == selectedTarget then
+                found = true
+                targetInfo.Text = "TARGET: " .. result.Player.Name
+                distanceInfo.Text = "DISTANCE: "
+                    .. math.floor(result.Distance) .. " studs"
+                visibilityInfo.Text = "VISIBILITY: VISIBLE"
+                break
+            end
+        end
+
+        if not found then
+            selectedTarget = nil
+            targetInfo.Text = "TARGET: NONE"
+            distanceInfo.Text = "DISTANCE: --"
+            visibilityInfo.Text = "VISIBILITY: --"
+        end
+
+        status.Text = "STATUS: ACTIVE | ENEMIES IN FOV: "
+            .. #scanResults
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(other)
+    removeESP(other)
+    if selectedTarget == other then
+        selectedTarget = nil
     end
 end)
